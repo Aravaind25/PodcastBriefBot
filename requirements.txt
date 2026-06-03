@@ -1,4 +1,7 @@
 flask
+flask-login
+pymongo
+werkzeug
 crewai==1.14.6
 langchain-groq
 youtube-transcript-api
