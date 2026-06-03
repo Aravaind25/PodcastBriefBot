@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Library — PodcastBriefBot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <a href="/" class="logo">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                brifeBot
+            </a>
+            <ul class="nav-links">
+                <li><a href="/" class="nav-link">Workspace</a></li>
+                <li><a href="/library" class="nav-link active">Library</a></li>
+                <li class="user-badge">{{ current_user.username }}</li>
+                <li><a href="/logout" class="nav-link btn-nav">Logout</a></li>
+            </ul>
+        </nav>
+
+        <main>
+            <!-- Hero / Header -->
+            <div class="hero" style="text-align: left; margin-bottom: 30px;">
+                <h1 style="font-size: 2.2rem; margin-bottom: 6px;">Your Archives Library</h1>
+                <p style="color: var(--text-secondary); max-width: 100%; margin: 0;">Review and re-examine briefs previously compiled by your agent identity.</p>
+            </div>
+
+            <!-- Briefs Grid -->
+            {% if briefs %}
+                <div class="library-grid library-grid-3">
+                    {% for brief in briefs %}
+                        <div class="glass-panel brief-card">
+                            <div>
+                                <div class="brief-card-header">
+                                    <div class="brief-card-thumbnail">
+                                        <img src="https://img.youtube.com/vi/{{ brief.video_id }}/mqdefault.jpg" alt="Video Thumbnail" onerror="this.src='https://img.youtube.com/vi/{{ brief.video_id }}/default.jpg'">
+                                    </div>
+                                    <div class="brief-card-meta">
+                                        <span class="brief-card-guest">{{ brief.guest_name }}</span>
+                                        <h3 class="brief-card-title">{{ brief.episode_title }}</h3>
+                                    </div>
+                                </div>
+                                <p class="brief-card-desc">
+                                    {{ brief.full_json_data.profile.episode_context or "No context overview saved." }}
+                                </p>
+                            </div>
+                            <div class="brief-card-footer">
+                                <span class="brief-card-date">
+                                    <i class="fa-regular fa-calendar" style="margin-right: 4px;"></i>
+                                    {{ brief.created_at.strftime('%b %d, %Y') }}
+                                </span>
+                                <a href="/brief/{{ brief._id }}" class="btn-view-brief">
+                                    <span>View Brief</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                </a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="glass-panel" style="padding: 60px; text-align: center; margin-top: 30px;">
+                    <i class="fa-solid fa-folder-open" style="font-size: 3.5rem; color: var(--text-muted); margin-bottom: 20px;"></i>
+                    <h3 style="font-size: 1.4rem; margin-bottom: 8px;">No Briefs Found</h3>
+                    <p style="color: var(--text-secondary); margin-bottom: 24px;">You haven't generated any podcast episode briefs yet.</p>
+                    <a href="/" class="btn-nav" style="display: inline-block;">Generate Your First Brief</a>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>

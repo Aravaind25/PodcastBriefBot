@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PodcastBriefBot — AI-Powered Episode Intelligence</title>
+    <meta name="description" content="Instantly analyze long-form videos to extract host/guest profiles, key talking points, custom interview questions, and debates.">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <a href="/" class="logo">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                brifeBot
+            </a>
+            <ul class="nav-links">
+                <li><a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">Workspace</a></li>
+                {% if current_user.is_authenticated %}
+                    <li><a href="/library" class="nav-link {% if request.path == '/library' %}active{% endif %}">Library</a></li>
+                    <li class="user-badge">{{ current_user.username }}</li>
+                    <li><a href="/logout" class="nav-link btn-nav">Logout</a></li>
+                {% else %}
+                    <li><a href="/login" class="nav-link">Login</a></li>
+                    <li><a href="/register" class="nav-link btn-nav">Register</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+
+        <!-- Main Workspace -->
+        <main>
+            <!-- Hero / Intro -->
+            <div class="hero" id="workspace-hero">
+                <h1>AI Episode Intelligence</h1>
+                <p>Paste any YouTube podcast or long-form video URL to extract structured guest bios, core arguments, custom questions, and hidden controversies.</p>
+            </div>
+
+            <!-- YouTube Input Card -->
+            <div class="glass-panel search-card" id="search-container">
+                <form id="generator-form" class="url-form">
+                    <div class="input-group">
+                        <input 
+                            type="url" 
+                            id="youtube-url" 
+                            placeholder="https://www.youtube.com/watch?v=..." 
+                            required
+                            autocomplete="off"
+                        >
+                        <button type="submit" class="btn-generate" id="submit-btn">
+                            <span>Analyze Video</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Loader / SSE Progress Steps -->
+            <div class="glass-panel status-tracker" id="status-tracker">
+                <div class="tracker-title">
+                    <div class="pulse-dot"></div>
+                    <span id="tracker-heading">AI Agents Analysis In Progress...</span>
+                </div>
+                <div class="steps-container">
+                    <div class="step-card" id="step-0">
+                        <i class="fa-solid fa-download step-icon"></i>
+                        <div class="step-name">Ingest Video</div>
+                    </div>
+                    <div class="step-card" id="step-1">
+                        <i class="fa-solid fa-id-card step-icon"></i>
+                        <div class="step-name">Profile Speaker</div>
+                    </div>
+                    <div class="step-card" id="step-2">
+                        <i class="fa-solid fa-list-check step-icon"></i>
+                        <div class="step-name">Extract Points</div>
+                    </div>
+                    <div class="step-card" id="step-3">
+                        <i class="fa-solid fa-circle-question step-icon"></i>
+                        <div class="step-name">Draft Brief</div>
+                    </div>
+                </div>
+                <div class="progress-console" id="progress-console">
+                    Ready to initialize stream...
+                </div>
+            </div>
+
+            <!-- Results Dashboard -->
+            <div class="brief-dashboard" id="brief-dashboard">
+                <!-- Row 1: Summary Banner Card -->
+                <div class="glass-panel summary-card">
+                    <div class="youtube-preview">
+                        <img id="brief-thumbnail" src="" alt="Video Thumbnail">
+                        <div class="play-badge"><i class="fa-brands fa-youtube"></i></div>
+                    </div>
+                    <div class="episode-details">
+                        <span class="episode-tag">AI Generated Brief</span>
+                        <h2 class="episode-title-text" id="brief-title">Episode Title</h2>
+                        <p class="speaker-bio" id="brief-context">Episode context summary here.</p>
+                        <div class="episode-meta-stats">
+                            <div class="meta-stat-item">
+                                <i class="fa-solid fa-hashtag"></i>
+                                <span id="brief-word-count">0 words</span>
+                            </div>
+                            <div class="meta-stat-item">
+                                <i class="fa-solid fa-link"></i>
+                                <a id="brief-video-link" href="#" target="_blank">Watch Video</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Speaker Profiles -->
+                <div class="profiles-grid">
+                    <!-- Host Card -->
+                    <div class="glass-panel speaker-card">
+                        <div class="speaker-avatar" id="host-avatar-container">
+                            <img id="host-avatar" src="" alt="Host Avatar" style="display:none;">
+                            <i class="fa-solid fa-user-tie" id="host-avatar-fallback"></i>
+                        </div>
+                        <div class="speaker-info">
+                            <span class="speaker-role">Host / Interviewer</span>
+                            <h3 class="speaker-name" id="host-name">Host Name</h3>
+                            <p class="speaker-bio">Primary narrator or host of the channel.</p>
+                        </div>
+                    </div>
+                    <!-- Guest Card -->
+                    <div class="glass-panel speaker-card">
+                        <div class="speaker-avatar" id="guest-avatar-container">
+                            <img id="guest-avatar" src="" alt="Guest Avatar" style="display:none;">
+                            <i class="fa-solid fa-circle-user" id="guest-avatar-fallback"></i>
+                        </div>
+                        <div class="speaker-info">
+                            <span class="speaker-role" id="guest-role-badge">Featured Guest</span>
+                            <h3 class="speaker-name" id="guest-name">Guest Name</h3>
+                            <p class="speaker-bio" id="guest-bio">Detailed bio of the guest speaker.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 3: Talking Points & Debates Grid -->
+                <div style="display: grid; grid-template-columns: 1fr; gap: 30px; margin-bottom: 40px;">
+                    <!-- Key Talking Points -->
+                    <div class="glass-panel section-card">
+                        <h3 class="section-header-title">
+                            <i class="fa-solid fa-book-open"></i>
+                            Core Discussion Points
+                        </h3>
+                        <div class="talking-points-list" id="talking-points-container">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Interview Questions & Controversies Split Grid -->
+                    <div style="display: grid; grid-template-columns: 1fr; gap: 30px;">
+                        <!-- Interview Questions -->
+                        <div class="glass-panel section-card">
+                            <h3 class="section-header-title">
+                                <i class="fa-solid fa-comments"></i>
+                                Suggested Interview Questions
+                            </h3>
+                            <div class="questions-list" id="questions-container">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Controversies -->
+                        <div class="glass-panel section-card">
+                            <h3 class="section-header-title">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                Counterpoints & Debates
+                            </h3>
+                            <div class="controversies-list" id="controversies-container">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Script to handle page actions and SSE stream -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('generator-form');
+            const submitBtn = document.getElementById('submit-btn');
+            const urlInput = document.getElementById('youtube-url');
+            const statusTracker = document.getElementById('status-tracker');
+            const progressConsole = document.getElementById('progress-console');
+            const briefDashboard = document.getElementById('brief-dashboard');
+            const workspaceHero = document.getElementById('workspace-hero');
+
+            // Steps references
+            const stepCards = [
+                document.getElementById('step-0'),
+                document.getElementById('step-1'),
+                document.getElementById('step-2'),
+                document.getElementById('step-3')
+            ];
+
+            // Render helper functions
+            function cleanMarkdown(text) {
+                if (!text) return '';
+                // Simple parsing of markdown bold (**text**)
+                return text
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/\n/g, '<br>');
+            }
+
+            function parseTalkingPoints(rawText) {
+                // Split talking points by format "**1. Title Here**\nSupporting text"
+                const regex = /(?:\*\*\d+\.\s*(.*?)\*\*|^\d+\.\s+\*\*(.*?)\*\*)/gm;
+                const points = [];
+                
+                // Let's split points by numeric dividers: "**1. " or "1. **"
+                const parts = rawText.split(/(?=\n\s*\*\*\d+\.|\n\s*\d+\.\s*\*\*|^\s*\*\*\d+\.|^s*\d+\.\s*\*\*)/g);
+                
+                let count = 1;
+                parts.forEach(part => {
+                    const trimmed = part.trim();
+                    if (!trimmed) return;
+                    
+                    // Extract title and details
+                    let title = '';
+                    let details = trimmed;
+                    
+                    const titleMatch = trimmed.match(/^\*?\*?\d+\.\s*\*\*(.*?)\*\*|^#+\s+(.*?)$/);
+                    if (titleMatch) {
+                        title = titleMatch[1] || titleMatch[2];
+                        details = trimmed.replace(/^\*?\*?\d+\.\s*\*\*(.*?)\*\*/, '').trim();
+                    } else {
+                        // fallback title if parse fails
+                        title = `Key Point ${count}`;
+                    }
+                    
+                    points.push({
+                        number: count++,
+                        title: title.replace(/\*\*/g, '').trim(),
+                        details: cleanMarkdown(details)
+                    });
+                });
+                return points;
+            }
+
+            function parseQuestions(rawText) {
+                // Split into lines and find items starting with numbers 1-8
+                const lines = rawText.split('\n');
+                const questions = [];
+                lines.forEach(line => {
+                    const match = line.trim().match(/^\d+\.\s*(.+)/);
+                    if (match) {
+                        questions.push(match[1].trim());
+                    } else if (line.trim().length > 10 && !line.trim().startsWith('*') && !line.trim().startsWith('-')) {
+                        // Fallback if not strictly numbered
+                        questions.push(line.trim());
+                    }
+                });
+                return questions;
+            }
+
+            function parseControversies(rawText) {
+                const parts = rawText.split(/(?=\n\s*\*\*\d+\.|\n\s*\d+\.\s*\*\*|^\s*\*\*\d+\.|^s*\d+\.\s*\*\*)/g);
+                const items = [];
+                let count = 1;
+                parts.forEach(part => {
+                    const trimmed = part.trim();
+                    if (!trimmed) return;
+                    
+                    let label = '';
+                    let desc = trimmed;
+                    
+                    const match = trimmed.match(/^\*?\*?\d+\.\s*\*\*(.*?)\*\*/);
+                    if (match) {
+                        label = match[1];
+                        desc = trimmed.replace(/^\*?\*?\d+\.\s*\*\*(.*?)\*\*/, '').trim();
+                    } else {
+                        label = `Controversy ${count}`;
+                    }
+                    items.push({
+                        label: label.replace(/\*\*/g, '').trim(),
+                        desc: cleanMarkdown(desc)
+                    });
+                    count++;
+                });
+                return items;
+            }
+
+            function setStepActive(stepIndex) {
+                stepCards.forEach((card, idx) => {
+                    card.classList.remove('active');
+                    if (idx < stepIndex) {
+                        card.classList.add('completed');
+                        card.classList.remove('active');
+                    } else if (idx === stepIndex) {
+                        card.classList.add('active');
+                        card.classList.remove('completed');
+                    } else {
+                        card.classList.remove('completed');
+                    }
+                });
+            }
+
+            function renderBrief(data) {
+                // Hide loader and search hero/intro for a cleaner dashboard display
+                statusTracker.style.display = 'none';
+                workspaceHero.style.display = 'none';
+                
+                // Show dashboard
+                briefDashboard.style.display = 'grid';
+
+                // Video Info & Thumbnail
+                const videoId = data.video_id;
+                document.getElementById('brief-thumbnail').src = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
+                document.getElementById('brief-thumbnail').onerror = function() {
+                    this.src = `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+                };
+                
+                document.getElementById('brief-title').textContent = data.profile.episode_title || 'Episode Brief';
+                document.getElementById('brief-context').textContent = data.profile.episode_context || '';
+                document.getElementById('brief-word-count').textContent = `${data.word_count.toLocaleString()} words`;
+                document.getElementById('brief-video-link').href = data.url;
+
+                // Host Details
+                document.getElementById('host-name').textContent = data.profile.host_name || 'Unknown Host';
+                if (data.host_image) {
+                    document.getElementById('host-avatar').src = data.host_image;
+                    document.getElementById('host-avatar').style.display = 'block';
+                    document.getElementById('host-avatar-fallback').style.display = 'none';
+                } else {
+                    document.getElementById('host-avatar').style.display = 'none';
+                    document.getElementById('host-avatar-fallback').style.display = 'block';
+                }
+
+                // Guest Details
+                document.getElementById('guest-name').textContent = data.profile.guest_name || 'Unknown Guest';
+                document.getElementById('guest-role-badge').textContent = data.profile.guest_role || 'Featured Guest';
+                document.getElementById('guest-bio').textContent = data.profile.guest_bio || 'No bio details available.';
+                if (data.guest_image) {
+                    document.getElementById('guest-avatar').src = data.guest_image;
+                    document.getElementById('guest-avatar').style.display = 'block';
+                    document.getElementById('guest-avatar-fallback').style.display = 'none';
+                } else {
+                    document.getElementById('guest-avatar').style.display = 'none';
+                    document.getElementById('guest-avatar-fallback').style.display = 'block';
+                }
+
+                // Core Discussion Points
+                const tpContainer = document.getElementById('talking-points-container');
+                tpContainer.innerHTML = '';
+                const tps = parseTalkingPoints(data.talking_points);
+                tps.forEach(tp => {
+                    const tpEl = document.createElement('div');
+                    tpEl.className = 'talking-point-item';
+                    tpEl.innerHTML = `
+                        <div class="point-number">${tp.number}</div>
+                        <div class="point-content">
+                            <h4>${tp.title}</h4>
+                            <p>${tp.details}</p>
+                        </div>
+                    `;
+                    tpContainer.appendChild(tpEl);
+                });
+
+                // Suggested Interview Questions
+                const qContainer = document.getElementById('questions-container');
+                qContainer.innerHTML = '';
+                const qs = parseQuestions(data.questions);
+                qs.forEach(q => {
+                    const qEl = document.createElement('div');
+                    qEl.className = 'question-item';
+                    qEl.innerHTML = `
+                        <div class="question-checkbox"></div>
+                        <div class="question-text">${q}</div>
+                    `;
+                    qEl.addEventListener('click', () => {
+                        qEl.classList.toggle('completed');
+                    });
+                    qContainer.appendChild(qEl);
+                });
+
+                // Counterpoints & Debates
+                const cContainer = document.getElementById('controversies-container');
+                cContainer.innerHTML = '';
+                const cs = parseControversies(data.controversies);
+                cs.forEach(c => {
+                    const cEl = document.createElement('div');
+                    cEl.className = 'controversy-item';
+                    cEl.innerHTML = `
+                        <span class="controversy-label">${c.label}</span>
+                        <p class="controversy-desc">${c.desc}</p>
+                    `;
+                    cContainer.appendChild(cEl);
+                });
+            }
+
+            // Check if there is a preloaded brief (from Library link)
+            if (window.preloadedBrief) {
+                renderBrief(window.preloadedBrief);
+            }
+
+            // Handle URL Submission
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const url = urlInput.value.trim();
+                if (!url) return;
+
+                // Reset display state
+                briefDashboard.style.display = 'none';
+                statusTracker.style.display = 'block';
+                progressConsole.textContent = 'Initializing Server Connection...';
+                submitBtn.disabled = true;
+                submitBtn.querySelector('span').textContent = 'Analyzing...';
+
+                setStepActive(0);
+
+                try {
+                    const response = await fetch('/generate', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ url: url })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Server returned code ${response.status}`);
+                    }
+
+                    // Read stream chunks
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder('utf-8');
+                    let buffer = '';
+
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+
+                        buffer += decoder.decode(value, { stream: true });
+                        const lines = buffer.split('\n\n');
+                        // Keep the last partial line in buffer
+                        buffer = lines.pop();
+
+                        for (const line of lines) {
+                            if (line.startsWith('data: ')) {
+                                const rawJson = line.slice(6).trim();
+                                if (!rawJson) continue;
+
+                                try {
+                                    const eventData = JSON.parse(rawJson);
+
+                                    if (eventData.status === 'fetching' || eventData.status === 'transcript') {
+                                        setStepActive(0);
+                                        progressConsole.textContent = eventData.message;
+                                    } else if (eventData.status === 'agent0') {
+                                        setStepActive(1);
+                                        progressConsole.textContent = eventData.message;
+                                    } else if (eventData.status === 'agent1') {
+                                        setStepActive(2);
+                                        progressConsole.textContent = eventData.message;
+                                    } else if (eventData.status === 'agent2' || eventData.status === 'agent3' || eventData.status === 'building') {
+                                        setStepActive(3);
+                                        progressConsole.textContent = eventData.message;
+                                    } else if (eventData.status === 'done') {
+                                        // Completed successfully
+                                        stepCards.forEach(c => {
+                                            c.classList.add('completed');
+                                            c.classList.remove('active');
+                                        });
+                                        progressConsole.textContent = 'Brief compilation finished!';
+                                        setTimeout(() => {
+                                            renderBrief(eventData);
+                                            submitBtn.disabled = false;
+                                            submitBtn.querySelector('span').textContent = 'Analyze Video';
+                                        }, 1000);
+                                    } else if (eventData.status === 'error') {
+                                        throw new Error(eventData.message);
+                                    }
+                                } catch (e) {
+                                    console.error('Error parsing SSE line:', e);
+                                }
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('Submission failed:', error);
+                    progressConsole.textContent = `Error: ${error.message}`;
+                    submitBtn.disabled = false;
+                    submitBtn.querySelector('span').textContent = 'Analyze Video';
+                    stepCards.forEach(c => c.classList.remove('active', 'completed'));
+                }
+            });
+        });
+
+        // Set global preloaded variable from Jinja context
+        {% if preloaded_brief %}
+            window.preloadedBrief = {{ preloaded_brief|safe }};
+        {% else %}
+            window.preloadedBrief = null;
+        {% endif %}
+    </script>
+</body>
+</html>

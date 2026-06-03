@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register Agent — PodcastBriefBot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <a href="/" class="logo">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                brifeBot
+            </a>
+            <ul class="nav-links">
+                <li><a href="/" class="nav-link">Workspace</a></li>
+                <li><a href="/login" class="nav-link">Login</a></li>
+                <li><a href="/register" class="nav-link active btn-nav">Register</a></li>
+            </ul>
+        </nav>
+
+        <!-- Auth Panel -->
+        <main>
+            <div class="glass-panel auth-container">
+                <h2 class="auth-title">Register Agent</h2>
+                <p class="auth-subtitle">Create an agent credentials profile to archive briefs</p>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <ul class="flash-messages">
+                            {% for category, message in messages %}
+                                <li class="flash-message {{ category }}">{{ message }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                {% endwith %}
+
+                <form action="/register" method="POST" class="auth-form">
+                    <div class="form-group">
+                        <label for="username">Choose Agent ID (Username)</label>
+                        <input type="text" id="username" name="username" placeholder="e.g. agent_alpha" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Create Security Password</label>
+                        <input type="password" id="password" name="password" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn-auth">Register Agent Profile</button>
+                </form>
+
+                <div class="auth-footer">
+                    Already registered? <a href="/login">Log in here</a>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
